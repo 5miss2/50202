@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}商品分类 - 商铺收银记账系统{% endblock %}
+{% block page_title %}商品分类{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-folder-plus text-primary"></i> 新增分类</h5>
+            </div>
+            <div class="card-body">
+                <form id="addCategoryForm">
+                    <div class="mb-3">
+                        <label class="form-label">分类名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">描述</label>
+                        <textarea class="form-control" name="description" rows="2"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-save"></i> 保存
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8 mb-4">
+        <div class="card">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-folder text-primary"></i> 分类列表</h5>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>分类名称</th>
+                            <th>描述</th>
+                            <th style="width: 100px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in categories %}
+                        <tr>
+                            <td>{{ c.id }}</td>
+                            <td>{{ c.name }}</td>
+                            <td>{{ c.description or '-' }}</td>
+                            <td>
+                                <a href="/product/category/delete/{{ c.id }}" class="btn btn-sm btn-outline-danger" 
+                                   onclick="return confirm('确定删除此分类吗？')">
+                                    删除
+                                </a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-5">暂无分类</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(function() {
+    $('#addCategoryForm').on('submit', function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData.entries());
+        
+        $.post('/product/category/add', data, function(res) {
+            alert('分类添加成功');
+            location.reload();
+        }).fail(function(xhr) {
+            alert('添加失败: ' + (xhr.responseText || '请重试'));
+        });
+    });
+});
+</script>
+{% endblock %}

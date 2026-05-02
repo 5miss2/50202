@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+
+{% block title %}订单查询 - 商铺收银记账系统{% endblock %}
+{% block page_title %}订单查询{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form id="searchForm" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">订单号</label>
+                <input type="text" class="form-control" id="orderNo" placeholder="请输入订单号">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">开始日期</label>
+                <input type="date" class="form-control" id="startDate" value="{{ today }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">结束日期</label>
+                <input type="date" class="form-control" id="endDate" value="{{ today }}">
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-search"></i> 查询
+                </button>
+                <button type="button" class="btn btn-secondary" id="resetBtn">
+                    <i class="bi bi-arrow-clockwise"></i> 重置
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>订单号</th>
+                        <th>时间</th>
+                        <th>客户</th>
+                        <th>商品数量</th>
+                        <th>小计</th>
+                        <th>优惠</th>
+                        <th>应收</th>
+                        <th>实收</th>
+                        <th>找零</th>
+                        <th>状态</th>
+                        <th style="width: 120px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersList">
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer text-center">
+        <button class="btn btn-outline-primary" id="loadMoreBtn">加载更多</button>
+    </div>
+</div>
+
+<div class="modal fade" id="orderDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">订单详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="orderDetailBody">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger" id="voidOrderBtn" style="display: none;">
+                    <i class="bi bi-x-circle"></i> 作废订单
+                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentOrderId = null;
+
+function loadOrders() {
+    const orderNo = $('#orderNo').val();
+    const startDate = $('#startDate').val();
+    const endDate = $('#endDate').val();
+    
+    let url = '/sale/api/orders?';
+    if (orderNo) url += 'order_no=' + encodeURIComponent(orderNo) + '&';
+    if (startDate) url += 'start_date=' + startDate + '&';
+    if (endDate) url += 'end_date=' + endDate;
+    
+    $.get(url, function(data) {
+        renderOrders(data);
+    });
+}
+
+function renderOrders(orders) {
+    const tbody = $('#ordersList');
+    tbody.empty();
+    
+    if (orders.length === 0) {
+        tbody.html(`<tr><td colspan="11" class="text-center text-muted py-5"><i class="bi bi-inbox display-4"></i><p class="mt-2">暂无订单记录</p></td></tr>`);
+        $('#loadMoreBtn').hide();
+        return;
+    }
+    
+    orders.forEach(order => {
+        const row = $('<tr>').append(
+            $('<td>').html(`<code>${order.order_no}</code>`),
+            $('<td>').text(order.created_at),
+            $('<td>').text(order.customer_name || '散客'),
+            $('<td>').text(order.total_quantity),
+            $('<td>').text('¥' + order.subtotal.toFixed(2)),
+            $('<td>').text('-¥' + order.discount_amount.toFixed(2)).addClass('text-danger'),
+            $('<td>').text('¥' + order.total_amount.toFixed(2)).addClass('fw-bold'),
+            $('<td>').text('¥' + order.paid_amount.toFixed(2)),
+            $('<td>').text('¥' + order.change_amount.toFixed(2)).addClass('text-success'),
+            $('<td>').append(
+                $('<span>').addClass('status-badge status-' + order.status).text(order.status_name)
+            ),
+            $('<td>').append(
+                $('<button>').addClass('btn btn-sm btn-outline-primary me-1 view-order')
+                    .attr('data-id', order.id)
+                    .html('<i class="bi bi-eye"></i>'),
+                order.status === 'completed' && !order.settlement_id ? 
+                    $('<button>').addClass('btn btn-sm btn-outline-danger void-order')
+                        .attr('data-id', order.id)
+                        .html('<i class="bi bi-x-circle"></i>') : ''
+            )
+        );
+        tbody.append(row);
+    });
+    
+    $('#loadMoreBtn').toggle(orders.length >= 200);
+}
+
+function showOrderDetail(orderId) {
+    currentOrderId = orderId;
+    
+    $.get('/sale/api/order/' + orderId, function(order) {
+        let html = `
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <table class="table table-sm table-borderless">
+                        <tr><td><strong>订单号:</strong></td><td><code>${order.order_no}</code></td></tr>
+                        <tr><td><strong>时间:</strong></td><td>${order.created_at}</td></tr>
+                        <tr><td><strong>客户:</strong></td><td>${order.customer_name || '散客'}</td></tr>
+                        <tr><td><strong>状态:</strong></td><td>
+                            <span class="status-badge status-${order.status}">${order.status_name}</span>
+                        </td></tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <table class="table table-sm table-borderless">
+                        <tr><td><strong>小计:</strong></td><td class="text-end">¥${order.subtotal.toFixed(2)}</td></tr>
+                        <tr><td><strong>优惠:</strong></td><td class="text-end text-danger">-¥${order.discount_amount.toFixed(2)}</td></tr>
+                        <tr><td><strong>应收:</strong></td><td class="text-end text-primary fw-bold">¥${order.total_amount.toFixed(2)}</td></tr>
+                        <tr><td><strong>实收:</strong></td><td class="text-end">¥${order.paid_amount.toFixed(2)}</td></tr>
+                        <tr><td><strong>找零:</strong></td><td class="text-end text-success">¥${order.change_amount.toFixed(2)}</td></tr>
+                    </table>
+                </div>
+            </div>
+            
+            <h6 class="border-bottom pb-2 mb-3">商品明细</h6>
+            <table class="table table-sm">
+                <thead class="table-light">
+                    <tr><th>商品名称</th><th>条码</th><th>单价</th><th>数量</th><th>小计</th></tr>
+                </thead>
+                <tbody>
+        `;
+        
+        order.items.forEach(item => {
+            html += `
+                <tr>
+                    <td>${item.product_name}</td>
+                    <td>${item.barcode || '-'}</td>
+                    <td>¥${item.unit_price.toFixed(2)}</td>
+                    <td>${item.quantity}</td>
+                    <td>¥${item.subtotal.toFixed(2)}</td>
+                </tr>
+            `;
+        });
+        
+        html += `
+                </tbody>
+            </table>
+            
+            <h6 class="border-bottom pb-2 mb-3">支付明细</h6>
+            <table class="table table-sm">
+                <thead class="table-light">
+                    <tr><th>支付方式</th><th>金额</th><th>时间</th></tr>
+                </thead>
+                <tbody>
+        `;
+        
+        order.payments.forEach(payment => {
+            html += `
+                <tr>
+                    <td>${payment.payment_method_name}</td>
+                    <td>¥${payment.amount.toFixed(2)}</td>
+                    <td>${payment.created_at}</td>
+                </tr>
+            `;
+        });
+        
+        html += `
+                </tbody>
+            </table>
+        `;
+        
+        $('#orderDetailBody').html(html);
+        $('#voidOrderBtn').toggle(order.status === 'completed' && !order.settlement_id);
+        $('#orderDetailModal').modal('show');
+    });
+}
+
+function voidOrder(orderId) {
+    if (!confirm('确定要作废此订单吗？此操作不可撤销！')) return;
+    
+    $.ajax({
+        url: '/sale/void/' + orderId,
+        method: 'POST',
+        success: function(res) {
+            if (res.success) {
+                alert('订单已作废');
+                $('#orderDetailModal').modal('hide');
+                loadOrders();
+            } else {
+                alert(res.message);
+            }
+        },
+        error: function() {
+            alert('操作失败，请重试');
+        }
+    });
+}
+
+$(function() {
+    const today = new Date().toISOString().split('T')[0];
+    $('#startDate').val(today);
+    $('#endDate').val(today);
+    
+    loadOrders();
+    
+    $('#searchForm').on('submit', function(e) {
+        e.preventDefault();
+        loadOrders();
+    });
+    
+    $('#resetBtn').on('click', function() {
+        $('#orderNo').val('');
+        $('#startDate').val(today);
+        $('#endDate').val(today);
+        loadOrders();
+    });
+    
+    $(document).on('click', '.view-order', function() {
+        showOrderDetail($(this).data('id'));
+    });
+    
+    $(document).on('click', '.void-order', function() {
+        currentOrderId = $(this).data('id');
+        if (confirm('确定要作废此订单吗？此操作不可撤销！')) {
+            voidOrder(currentOrderId);
+        }
+    });
+    
+    $('#voidOrderBtn').on('click', function() {
+        if (currentOrderId) {
+            voidOrder(currentOrderId);
+        }
+    });
+});
+</script>
+{% endblock %}

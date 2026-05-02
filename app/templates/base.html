@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}商铺收银记账系统{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+        }
+        .sidebar .nav-link {
+            color: rgba(255,255,255,.8);
+            padding: 12px 20px;
+            border-radius: 0;
+            transition: all 0.3s;
+        }
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            color: #fff;
+            background: rgba(255,255,255,.15);
+        }
+        .sidebar .nav-link i {
+            margin-right: 10px;
+        }
+        .main-content {
+            background-color: #f8f9fa;
+            min-height: 100vh;
+        }
+        .card {
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,.08);
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .stat-card.sales {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        .stat-card.products {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+        .stat-card.orders {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+        }
+        .table-responsive {
+            overflow-x: auto;
+        }
+        .btn-action {
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+        .cart-item {
+            border-bottom: 1px solid #dee2e6;
+            padding: 10px 0;
+        }
+        .cart-item:last-child {
+            border-bottom: none;
+        }
+        .total-row {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+        .discount-tag {
+            background: #dc3545;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+        }
+        .status-completed {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status-voided {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .status-locked {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        .search-box {
+            position: relative;
+        }
+        .search-box .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid #dee2e6;
+            border-top: none;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+        .search-box .search-results.show {
+            display: block;
+        }
+        .search-result-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .search-result-item:hover {
+            background: #f8f9fa;
+        }
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+        @media print {
+            .sidebar, .navbar, .no-print {
+                display: none !important;
+            }
+            .main-content {
+                margin: 0;
+                padding: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar p-0">
+                <div class="p-3 text-white text-center border-bottom border-white/20">
+                    <h4 class="mb-0"><i class="bi bi-shop"></i> 收银记账</h4>
+                    <small class="text-white-50">商铺管理系统</small>
+                </div>
+                <nav class="nav flex-column mt-2">
+                    <a class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">
+                        <i class="bi bi-house-door"></i> 首页
+                    </a>
+                    <a class="nav-link {% if request.endpoint and request.endpoint.startswith('sale.') %}active{% endif %}" href="{{ url_for('sale.index') }}">
+                        <i class="bi bi-cash-coin"></i> 收银开单
+                    </a>
+                    <a class="nav-link {% if request.endpoint and request.endpoint.startswith('product.') %}active{% endif %}" href="{{ url_for('product.index') }}">
+                        <i class="bi bi-box-seam"></i> 商品管理
+                    </a>
+                    <a class="nav-link {% if request.endpoint and request.endpoint.startswith('inventory.') %}active{% endif %}" href="{{ url_for('inventory.index') }}">
+                        <i class="bi bi-archive"></i> 库存管理
+                    </a>
+                    <a class="nav-link {% if request.endpoint and request.endpoint.startswith('settlement.') %}active{% endif %}" href="{{ url_for('settlement.index') }}">
+                        <i class="bi bi-journal-check"></i> 日结扎账
+                    </a>
+                    <a class="nav-link {% if request.endpoint and request.endpoint.startswith('report.') %}active{% endif %}" href="{{ url_for('report.index') }}">
+                        <i class="bi bi-graph-up"></i> 经营报表
+                    </a>
+                </nav>
+            </div>
+            <div class="col-md-10 main-content">
+                <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-0">
+                    <div class="container-fluid px-0">
+                        <span class="navbar-brand mb-0 h5">{% block page_title %}首页{% endblock %}</span>
+                        <div class="d-flex align-items-center">
+                            <span class="me-3 text-muted">
+                                <i class="bi bi-person-circle"></i> {{ current_user.real_name or current_user.username }}
+                                <span class="badge bg-secondary">{{ current_user.role }}</span>
+                            </span>
+                            <div class="dropdown">
+                                <button class="btn btn-link text-decoration-none dropdown-toggle p-0" type="button" data-bs-toggle="dropdown">
+                                    <i class="bi bi-gear"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><a class="dropdown-item" href="{{ url_for('auth.change_password') }}"><i class="bi bi-key"></i> 修改密码</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right"></i> 退出登录</a></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </nav>
+                <div class="container-fluid py-4">
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                            {% for category, message in messages %}
+                                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                                    {{ message }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                                </div>
+                            {% endfor %}
+                        {% endif %}
+                    {% endwith %}
+                    
+                    {% block content %}{% endblock %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+        {% block login_content %}{% endblock %}
+    {% endif %}
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        function formatCurrency(amount) {
+            return '¥' + parseFloat(amount || 0).toFixed(2);
+        }
+        
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            return dateStr.substring(0, 10);
+        }
+        
+        function formatDateTime(dateStr) {
+            if (!dateStr) return '';
+            return dateStr;
+        }
+        
+        const csrfToken = "{{ csrf_token() }}";
+        
+        $.ajaxSetup({
+            beforeSend: function(xhr, settings) {
+                if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
+                    xhr.setRequestHeader("X-CSRFToken", csrfToken);
+                }
+            }
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
