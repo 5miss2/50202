@@ -1,0 +1,8 @@
+# 商铺收银记账系统依赖
+# Python 3.7+ 自带以下标准库，无需额外安装
+# tkinter - GUI 框架
+# sqlite3 - 数据库
+# datetime - 日期时间
+# decimal - 精确货币计算
+# csv - 数据导出
+# json - 数据序列化
