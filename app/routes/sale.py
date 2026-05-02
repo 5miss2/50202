@@ -12,6 +12,22 @@ import json
 
 sale_bp = Blueprint('sale', __name__)
 
+def calculate_discount_amount(subtotal, discount_id):
+    if not discount_id:
+        return Decimal('0')
+    
+    discount = Discount.query.get(discount_id)
+    if not discount or not discount.is_active:
+        return Decimal('0')
+    
+    if discount.min_amount and subtotal < discount.min_amount:
+        return Decimal('0')
+    
+    if discount.type == 'percentage':
+        return subtotal * discount.value / Decimal('100')
+    else:
+        return min(discount.value, subtotal)
+
 @sale_bp.route('/')
 @login_required
 def index():
@@ -48,22 +64,7 @@ def api_calculate_discount():
     subtotal = Decimal(str(data.get('subtotal', 0)))
     discount_id = data.get('discount_id')
     
-    if not discount_id:
-        return jsonify({'discount_amount': 0})
-    
-    discount = Discount.query.get(discount_id)
-    if not discount or not discount.is_active:
-        return jsonify({'discount_amount': 0})
-    
-    if discount.min_amount and subtotal < discount.min_amount:
-        return jsonify({'discount_amount': 0})
-    
-    discount_amount = Decimal('0')
-    if discount.type == 'percentage':
-        discount_amount = subtotal * discount.value / Decimal('100')
-    else:
-        discount_amount = min(discount.value, subtotal)
-    
+    discount_amount = calculate_discount_amount(subtotal, discount_id)
     return jsonify({'discount_amount': float(discount_amount)})
 
 @sale_bp.route('/checkout', methods=['POST'])
@@ -112,15 +113,7 @@ def checkout():
                 'cost_price': product.purchase_price
             })
         
-        discount_amount = Decimal('0')
-        if discount_id:
-            discount = Discount.query.get(discount_id)
-            if discount and discount.is_active:
-                if discount.type == 'percentage':
-                    discount_amount = subtotal * discount.value / Decimal('100')
-                else:
-                    discount_amount = min(discount.value, subtotal)
-        
+        discount_amount = calculate_discount_amount(subtotal, discount_id)
         total_amount = subtotal - discount_amount
         
         total_paid = Decimal('0')

@@ -324,28 +324,50 @@ function renderCart() {
     updateCartSummary();
 }
 
-function updateCartSummary() {
-    const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
-    const subtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
-    
-    let discountAmount = 0;
-    const discountId = $('#discountSelect').val();
-    
-    if (discountId && cart.length > 0) {
-        const option = $('#discountSelect option:selected');
-        const type = option.data('type');
-        const value = option.data('value');
-        const minAmount = option.data('min') || 0;
-        
-        if (subtotal >= minAmount) {
-            if (type === 'percentage') {
-                discountAmount = subtotal * value / 100;
-            } else {
-                discountAmount = Math.min(value, subtotal);
-            }
-        }
+function calculateDiscountAmount(subtotal, discountId) {
+    if (!discountId || cart.length === 0) {
+        return 0;
     }
     
+    const option = $('#discountSelect option[value="' + discountId + '"]');
+    if (option.length === 0) {
+        return 0;
+    }
+    
+    const type = option.data('type');
+    const value = option.data('value');
+    const minAmount = option.data('min') || 0;
+    
+    if (subtotal < minAmount) {
+        return 0;
+    }
+    
+    let discountAmount = 0;
+    if (type === 'percentage') {
+        discountAmount = subtotal * value / 100;
+    } else {
+        discountAmount = Math.min(value, subtotal);
+    }
+    
+    return discountAmount;
+}
+
+function getCartSubtotal() {
+    return cart.reduce((sum, item) => sum + item.subtotal, 0);
+}
+
+function getCartTotal() {
+    const subtotal = getCartSubtotal();
+    const discountId = $('#discountSelect').val();
+    const discountAmount = calculateDiscountAmount(subtotal, discountId);
+    return subtotal - discountAmount;
+}
+
+function updateCartSummary() {
+    const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
+    const subtotal = getCartSubtotal();
+    const discountId = $('#discountSelect').val();
+    const discountAmount = calculateDiscountAmount(subtotal, discountId);
     const total = subtotal - discountAmount;
     
     $('#cartQty').text(totalQty);
@@ -375,29 +397,6 @@ function updatePaymentAmounts() {
     
     $('#totalPaid').val(totalPaid.toFixed(2));
     $('#changeAmount').val(change.toFixed(2));
-}
-
-function getCartTotal() {
-    const subtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
-    let discountAmount = 0;
-    const discountId = $('#discountSelect').val();
-    
-    if (discountId && cart.length > 0) {
-        const option = $('#discountSelect option:selected');
-        const type = option.data('type');
-        const value = option.data('value');
-        const minAmount = option.data('min') || 0;
-        
-        if (subtotal >= minAmount) {
-            if (type === 'percentage') {
-                discountAmount = subtotal * value / 100;
-            } else {
-                discountAmount = Math.min(value, subtotal);
-            }
-        }
-    }
-    
-    return subtotal - discountAmount;
 }
 
 function performCheckout() {
