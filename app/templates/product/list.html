@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}商品列表 - 商铺收银记账系统{% endblock %}
+{% block page_title %}商品列表{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-box-seam text-primary"></i> 商品管理</h5>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addProductModal">
+            <i class="bi bi-plus-circle"></i> 新增商品
+        </button>
+    </div>
+    <div class="card-body">
+        <form id="searchForm" class="row g-3 mb-3">
+            <div class="col-md-4">
+                <input type="text" class="form-control" id="searchKeyword" placeholder="搜索条码或名称...">
+            </div>
+            <div class="col-md-3">
+                <select class="form-select" id="categoryFilter">
+                    <option value="">全部分类</option>
+                    {% for c in categories %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-search"></i> 搜索
+                </button>
+            </div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hover" id="productsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>条码</th>
+                        <th>商品名称</th>
+                        <th>分类</th>
+                        <th>单位</th>
+                        <th>进价</th>
+                        <th>售价</th>
+                        <th>库存</th>
+                        <th style="width: 150px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody id="productsList">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addProductModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="addProductForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">新增商品</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">条码</label>
+                            <input type="text" class="form-control" name="barcode">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">商品名称 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="name" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">分类</label>
+                            <select class="form-select" name="category_id">
+                                <option value="">请选择</option>
+                                {% for c in categories %}
+                                <option value="{{ c.id }}">{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">供应商</label>
+                            <select class="form-select" name="supplier_id">
+                                <option value="">请选择</option>
+                                {% for s in suppliers %}
+                                <option value="{{ s.id }}">{{ s.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">单位</label>
+                            <input type="text" class="form-control" name="unit" value="个">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">进价</label>
+                            <input type="number" class="form-control" name="purchase_price" step="0.01" min="0" value="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">售价</label>
+                            <input type="number" class="form-control" name="selling_price" step="0.01" min="0" value="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">初始库存</label>
+                            <input type="number" class="form-control" name="stock" min="0" value="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">最低库存预警</label>
+                            <input type="number" class="form-control" name="min_stock" min="0" value="10">
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">描述</label>
+                            <textarea class="form-control" name="description" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function loadProducts() {
+    const keyword = $('#searchKeyword').val();
+    const categoryId = $('#categoryFilter').val();
+    
+    let url = '/product/api/list';
+    if (keyword) {
+        url = '/product/api/search?keyword=' + encodeURIComponent(keyword);
+    }
+    
+    $.get(url, function(data) {
+        renderProducts(data, categoryId);
+    });
+}
+
+function renderProducts(products, categoryId) {
+    const tbody = $('#productsList');
+    tbody.empty();
+    
+    if (categoryId) {
+        products = products.filter(p => p.category_id == categoryId);
+    }
+    
+    if (products.length === 0) {
+        tbody.html(`<tr><td colspan="8" class="text-center text-muted py-5">暂无商品</td></tr>`);
+        return;
+    }
+    
+    products.forEach(p => {
+        const row = $('<tr>').append(
+            $('<td>').text(p.barcode || '-'),
+            $('<td>').text(p.name),
+            $('<td>').text(p.category_name || '-'),
+            $('<td>').text(p.unit || '个'),
+            $('<td>').text('¥' + p.purchase_price.toFixed(2)),
+            $('<td>').text('¥' + p.selling_price.toFixed(2)),
+            $('<td>').append(
+                p.stock <= p.min_stock ? 
+                    $('<span>').addClass('text-danger fw-bold').text(p.stock) :
+                    $('<span>').text(p.stock)
+            ),
+            $('<td>').append(
+                $('<button>').addClass('btn btn-sm btn-outline-primary me-1').text('编辑'),
+                $('<button>').addClass('btn btn-sm btn-outline-danger').text('删除')
+            )
+        );
+        tbody.append(row);
+    });
+}
+
+$(function() {
+    loadProducts();
+    
+    $('#searchForm').on('submit', function(e) {
+        e.preventDefault();
+        loadProducts();
+    });
+    
+    $('#categoryFilter').on('change', function() {
+        loadProducts();
+    });
+    
+    $('#addProductForm').on('submit', function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData.entries());
+        
+        $.post('/product/add', data, function(res) {
+            $('#addProductModal').modal('hide');
+            loadProducts();
+            alert('商品添加成功');
+        }).fail(function() {
+            alert('添加失败，请重试');
+        });
+    });
+});
+</script>
+{% endblock %}

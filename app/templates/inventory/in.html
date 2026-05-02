@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}商品入库 - 商铺收银记账系统{% endblock %}
+{% block page_title %}商品入库{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-box-arrow-in-down text-primary"></i> 选择商品</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="productSearch" placeholder="搜索商品...">
+                </div>
+                <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                    <table class="table table-sm table-hover">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>条码</th>
+                                <th>商品名称</th>
+                                <th>当前库存</th>
+                                <th>选择</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productList">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-clipboard-check text-primary"></i> 入库信息</h5>
+            </div>
+            <div class="card-body">
+                <form action="/inventory/in" method="POST" id="stockInForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label class="form-label">已选商品</label>
+                        <div class="card bg-light p-3" id="selectedProductInfo">
+                            <p class="text-muted mb-0">请从左侧选择商品</p>
+                        </div>
+                    </div>
+                    <input type="hidden" name="product_id" id="selectedProductId">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">入库数量 <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" name="quantity" min="1" value="1" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">进价 (可选)</label>
+                            <input type="number" class="form-control" name="purchase_price" step="0.01" min="0">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">供应商</label>
+                        <select class="form-select" name="supplier_id">
+                            <option value="">请选择</option>
+                            {% for s in suppliers %}
+                            <option value="{{ s.id }}">{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">备注</label>
+                        <textarea class="form-control" name="remark" rows="2"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-check-circle"></i> 确认入库
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let products = [];
+let selectedProduct = null;
+
+function loadProducts() {
+    $.get('/product/api/list', function(data) {
+        products = data;
+        renderProducts(products);
+    });
+}
+
+function renderProducts(productList) {
+    const tbody = $('#productList');
+    tbody.empty();
+    
+    productList.forEach(p => {
+        const row = $('<tr>').append(
+            $('<td>').text(p.barcode || '-'),
+            $('<td>').text(p.name),
+            $('<td>').text(p.stock),
+            $('<td>').append(
+                $('<button>').addClass('btn btn-sm btn-outline-primary select-product')
+                    .attr('data-id', p.id)
+                    .text('选择')
+            )
+        ).css('cursor', 'pointer');
+        tbody.append(row);
+    });
+}
+
+function selectProduct(productId) {
+    selectedProduct = products.find(p => p.id === productId);
+    if (!selectedProduct) return;
+    
+    $('#selectedProductId').val(selectedProduct.id);
+    $('#selectedProductInfo').html(`
+        <div class="row">
+            <div class="col-sm-8">
+                <strong>${selectedProduct.name}</strong><br>
+                <small class="text-muted">${selectedProduct.barcode || '无条码'} | ${selectedProduct.category_name || '未分类'}</small>
+            </div>
+            <div class="col-sm-4 text-end">
+                <span class="text-primary fw-bold">当前库存: ${selectedProduct.stock}</span>
+            </div>
+        </div>
+    `);
+}
+
+$(function() {
+    loadProducts();
+    
+    $('#productSearch').on('input', function() {
+        const keyword = $(this).val().toLowerCase();
+        if (!keyword) {
+            renderProducts(products);
+            return;
+        }
+        const filtered = products.filter(p => 
+            p.name.toLowerCase().includes(keyword) || 
+            (p.barcode && p.barcode.includes(keyword))
+        );
+        renderProducts(filtered);
+    });
+    
+    $(document).on('click', '.select-product', function() {
+        selectProduct($(this).data('id'));
+    });
+    
+    $('#stockInForm').on('submit', function(e) {
+        if (!$('#selectedProductId').val()) {
+            e.preventDefault();
+            alert('请先选择商品');
+        }
+    });
+});
+</script>
+{% endblock %}

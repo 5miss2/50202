@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}库存记录 - 商铺收银记账系统{% endblock %}
+{% block page_title %}库存记录{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form id="searchForm" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">开始日期</label>
+                <input type="date" class="form-control" id="startDate">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">结束日期</label>
+                <input type="date" class="form-control" id="endDate">
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">查询</button>
+                <button type="button" class="btn btn-secondary" id="resetBtn">重置</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>时间</th>
+                    <th>商品名称</th>
+                    <th>类型</th>
+                    <th>数量</th>
+                    <th>变更前库存</th>
+                    <th>变更后库存</th>
+                    <th>进价</th>
+                    <th>操作员</th>
+                    <th>备注</th>
+                </tr>
+            </thead>
+            <tbody id="recordsList">
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function loadRecords() {
+    const startDate = $('#startDate').val();
+    const endDate = $('#endDate').val();
+    
+    let url = '/inventory/api/records?';
+    if (startDate) url += 'start_date=' + startDate + '&';
+    if (endDate) url += 'end_date=' + endDate;
+    
+    $.get(url, function(data) {
+        renderRecords(data);
+    });
+}
+
+function renderRecords(records) {
+    const tbody = $('#recordsList');
+    tbody.empty();
+    
+    if (records.length === 0) {
+        tbody.html(`<tr><td colspan="9" class="text-center text-muted py-5">暂无记录</td></tr>`);
+        return;
+    }
+    
+    records.forEach(r => {
+        const row = $('<tr>').append(
+            $('<td>').text(r.created_at),
+            $('<td>').text(r.product_name || '-'),
+            $('<td>').append(
+                $('<span>').addClass('badge bg-' + (r.type === 'in' ? 'success' : 'danger')).text(r.type_name)
+            ),
+            $('<td>').text(r.quantity),
+            $('<td>').text(r.previous_stock || '-'),
+            $('<td>').text(r.new_stock || '-'),
+            $('<td>').text(r.purchase_price ? '¥' + r.purchase_price.toFixed(2) : '-'),
+            $('<td>').text(r.operator_name || '-'),
+            $('<td>').text(r.remark || '-')
+        );
+        tbody.append(row);
+    });
+}
+
+$(function() {
+    const today = new Date().toISOString().split('T')[0];
+    $('#endDate').val(today);
+    $('#startDate').val(today);
+    
+    loadRecords();
+    
+    $('#searchForm').on('submit', function(e) {
+        e.preventDefault();
+        loadRecords();
+    });
+    
+    $('#resetBtn').on('click', function() {
+        $('#startDate').val(today);
+        $('#endDate').val(today);
+        loadRecords();
+    });
+});
+</script>
+{% endblock %}

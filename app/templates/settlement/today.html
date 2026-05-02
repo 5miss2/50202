@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}今日扎账 - 商铺收银记账系统{% endblock %}
+{% block page_title %}今日扎账{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mb-4">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-journal-check text-primary"></i> 今日数据</h5>
+                <span class="text-muted">{{ today }}</span>
+            </div>
+            <div class="card-body" id="todaySummary">
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">加载中...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="bi bi-gear text-primary"></i> 操作</h5>
+            </div>
+            <div class="card-body">
+                <div id="actionButtons">
+                    <button class="btn btn-primary btn-lg w-100 mb-3" id="performSettlementBtn">
+                        <i class="bi bi-check-circle"></i> 执行扎账
+                    </button>
+                    <button class="btn btn-outline-primary w-100" id="refreshBtn">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新数据
+                    </button>
+                </div>
+                <hr>
+                <div class="alert alert-info">
+                    <h6 class="alert-heading"><i class="bi bi-info-circle"></i> 说明</h6>
+                    <p class="mb-0 small">扎账后可以锁定数据，锁定后将无法修改当日的订单。建议每日营业结束后执行扎账。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-check-circle"></i> 扎账成功</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="successModalBody">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function loadTodaySummary() {
+    $.get('/settlement/api/today_summary', function(data) {
+        renderTodaySummary(data);
+    });
+}
+
+function renderTodaySummary(data) {
+    let html = '';
+    
+    if (data.is_settled) {
+        const s = data.settlement;
+        html = `
+            <div class="alert ${s.is_locked ? 'alert-success' : 'alert-warning'}">
+                <h5 class="alert-heading">
+                    <i class="bi bi-check-circle-fill"></i> 
+                    今日已扎账 ${s.is_locked ? '(已锁定)' : '(未锁定)'}
+                </h5>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="text-muted mb-1">订单数量</h6>
+                            <h3 class="mb-0">${s.total_orders} 笔</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="text-muted mb-1">销售总额</h6>
+                            <h3 class="mb-0 text-primary">¥${s.total_sales.toFixed(2)}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="text-muted mb-1">优惠总额</h6>
+                            <h3 class="mb-0 text-danger">-¥${s.total_discount.toFixed(2)}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="text-muted mb-1">利润总额</h6>
+                            <h3 class="mb-0 text-success">¥${s.total_profit.toFixed(2)}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <h6 class="border-bottom pb-2 mb-3">支付方式汇总</h6>
+            <div class="row">
+                <div class="col-4 mb-2"><strong>现金:</strong> ¥${s.cash_amount.toFixed(2)}</div>
+                <div class="col-4 mb-2"><strong>微信:</strong> ¥${s.wechat_amount.toFixed(2)}</div>
+                <div class="col-4 mb-2"><strong>支付宝:</strong> ¥${s.alipay_amount.toFixed(2)}</div>
+                <div class="col-4 mb-2"><strong>银行卡:</strong> ¥${s.card_amount.toFixed(2)}</div>
+                <div class="col-4 mb-2"><strong>赊账:</strong> ¥${s.credit_amount.toFixed(2)}</div>
+            </div>
+        `;
+        
+        const btnHtml = s.is_locked ? 
+            `<button class="btn btn-outline-secondary w-100 mb-3" disabled>
+                <i class="bi bi-lock-fill"></i> 已锁定
+            </button>` :
+            `<button class="btn btn-outline-warning btn-lg w-100 mb-3" id="lockSettlementBtn">
+                <i class="bi bi-lock"></i> 锁定扎账
+            </button>`;
+        
+        $('#actionButtons').html(btnHtml + `
+            <button class="btn btn-outline-primary w-100" id="refreshBtn">
+                <i class="bi bi-arrow-clockwise"></i> 刷新数据
+            </button>
+        `);
+    } else {
+        html = `
+            <div class="alert alert-secondary">
+                <h5 class="alert-heading"><i class="bi bi-clock"></i> 尚未扎账</h5>
+            </div>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="text-muted mb-1">订单数量</h6>
+                            <h3 class="mb-0">${data.total_orders} 笔</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h6 class="text-muted mb-1">销售总额</h6>
+                            <h3 class="mb-0 text-primary">¥${data.total_sales.toFixed(2)}</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            ${data.total_orders > 0 ? `
+            <h6 class="border-bottom pb-2 mb-3">支付方式汇总</h6>
+            <div class="row">
+                <div class="col-4 mb-2"><strong>现金:</strong> ¥${(data.payment_totals?.cash || 0).toFixed(2)}</div>
+                <div class="col-4 mb-2"><strong>微信:</strong> ¥${(data.payment_totals?.wechat || 0).toFixed(2)}</div>
+                <div class="col-4 mb-2"><strong>支付宝:</strong> ¥${(data.payment_totals?.alipay || 0).toFixed(2)}</div>
+                <div class="col-4 mb-2"><strong>银行卡:</strong> ¥${(data.payment_totals?.card || 0).toFixed(2)}</div>
+                <div class="col-4 mb-2"><strong>赊账:</strong> ¥${(data.payment_totals?.credit || 0).toFixed(2)}</div>
+            </div>
+            ` : ''}
+        `;
+    }
+    
+    $('#todaySummary').html(html);
+}
+
+function performSettlement() {
+    if (!confirm('确定要执行今日扎账吗？')) return;
+    
+    $.ajax({
+        url: '/settlement/perform',
+        method: 'POST',
+        success: function(res) {
+            if (res.success) {
+                const s = res.settlement;
+                $('#successModalBody').html(`
+                    <p class="text-center mb-3">扎账成功！</p>
+                    <table class="table table-sm">
+                        <tr><td>订单数:</td><td>${s.total_orders} 笔</td></tr>
+                        <tr><td>销售额:</td><td class="text-primary">¥${s.total_sales.toFixed(2)}</td></tr>
+                        <tr><td>利润:</td><td class="text-success">¥${s.total_profit.toFixed(2)}</td></tr>
+                    </table>
+                `);
+                $('#successModal').modal('show');
+                loadTodaySummary();
+            } else {
+                alert(res.message);
+            }
+        },
+        error: function() {
+            alert('操作失败，请重试');
+        }
+    });
+}
+
+function lockSettlement() {
+    if (!confirm('确定要锁定今日扎账吗？锁定后将无法修改！')) return;
+    
+    $.get('/settlement/api/today_summary', function(data) {
+        if (!data.is_settled) {
+            alert('请先执行扎账');
+            return;
+        }
+        
+        $.ajax({
+            url: '/settlement/lock/' + data.settlement.id,
+            method: 'POST',
+            success: function(res) {
+                if (res.success) {
+                    alert(res.message);
+                    loadTodaySummary();
+                } else {
+                    alert(res.message);
+                }
+            },
+            error: function() {
+                alert('操作失败，请重试');
+            }
+        });
+    });
+}
+
+$(function() {
+    loadTodaySummary();
+    
+    $(document).on('click', '#refreshBtn', function() {
+        loadTodaySummary();
+    });
+    
+    $(document).on('click', '#performSettlementBtn', function() {
+        performSettlement();
+    });
+    
+    $(document).on('click', '#lockSettlementBtn', function() {
+        lockSettlement();
+    });
+});
+</script>
+{% endblock %}

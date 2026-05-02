@@ -1,0 +1,601 @@
+{% extends "base.html" %}
+
+{% block title %}收银开单 - 商铺收银记账系统{% endblock %}
+{% block page_title %}收银开单{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-7 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-search text-primary"></i> 商品选择</h5>
+                <div class="search-box" style="width: 300px;">
+                    <input type="text" class="form-control" id="productSearch" placeholder="扫描条码或输入商品名称...">
+                    <div class="search-results" id="searchResults"></div>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" id="productsTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th>条码</th>
+                                <th>商品名称</th>
+                                <th>分类</th>
+                                <th>售价</th>
+                                <th>库存</th>
+                                <th style="width: 80px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productsList">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-5 mb-4">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-cart3 text-primary"></i> 购物车</h5>
+                <button class="btn btn-sm btn-outline-danger" id="clearCartBtn">
+                    <i class="bi bi-trash"></i> 清空
+                </button>
+            </div>
+            <div class="card-body p-0" style="max-height: 400px; overflow-y: auto;">
+                <div id="cartItems">
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-cart display-4"></i>
+                        <p class="mt-2">购物车为空</p>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-light">
+                <div class="mb-3">
+                    <label class="form-label">优惠方式</label>
+                    <select class="form-select" id="discountSelect">
+                        <option value="">无优惠</option>
+                        {% for d in discounts %}
+                        <option value="{{ d.id }}" data-type="{{ d.type }}" data-value="{{ d.value }}" data-min="{{ d.min_amount or 0 }}">
+                            {% if d.type == 'percentage' %}
+                            {{ d.name }} ({{ d.value }}%)
+                            {% else %}
+                            {{ d.name }} (减{{ d.value }}元)
+                            {% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row mb-2">
+                    <div class="col text-end text-muted">商品数量:</div>
+                    <div class="col-4 text-end" id="cartQty">0</div>
+                </div>
+                <div class="row mb-2">
+                    <div class="col text-end text-muted">小计:</div>
+                    <div class="col-4 text-end" id="cartSubtotal">¥0.00</div>
+                </div>
+                <div class="row mb-2 text-danger">
+                    <div class="col text-end text-muted">优惠:</div>
+                    <div class="col-4 text-end" id="cartDiscount">-¥0.00</div>
+                </div>
+                <div class="row total-row">
+                    <div class="col text-end">应收:</div>
+                    <div class="col-4 text-end text-primary" id="cartTotal">¥0.00</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="bi bi-credit-card text-primary"></i> 支付方式</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-2 mb-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="payCash" checked>
+                    <label class="form-check-label" for="payCash">现金</label>
+                </div>
+                <input type="number" class="form-control mt-1 payment-amount" id="cashAmount" step="0.01" min="0">
+            </div>
+            <div class="col-md-2 mb-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="payWechat">
+                    <label class="form-check-label" for="payWechat">微信支付</label>
+                </div>
+                <input type="number" class="form-control mt-1 payment-amount" id="wechatAmount" step="0.01" min="0" disabled>
+            </div>
+            <div class="col-md-2 mb-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="payAlipay">
+                    <label class="form-check-label" for="payAlipay">支付宝</label>
+                </div>
+                <input type="number" class="form-control mt-1 payment-amount" id="alipayAmount" step="0.01" min="0" disabled>
+            </div>
+            <div class="col-md-2 mb-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="payCard">
+                    <label class="form-check-label" for="payCard">银行卡</label>
+                </div>
+                <input type="number" class="form-control mt-1 payment-amount" id="cardAmount" step="0.01" min="0" disabled>
+            </div>
+            <div class="col-md-2 mb-3">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="payCredit">
+                    <label class="form-check-label" for="payCredit">赊账</label>
+                </div>
+                <input type="number" class="form-control mt-1 payment-amount" id="creditAmount" step="0.01" min="0" disabled>
+            </div>
+        </div>
+        <div class="row align-items-end">
+            <div class="col-md-3 mb-3">
+                <label class="form-label">客户姓名 (可选)</label>
+                <input type="text" class="form-control" id="customerName">
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">客户电话 (可选)</label>
+                <input type="text" class="form-control" id="customerPhone">
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">已收金额</label>
+                <div class="input-group">
+                    <span class="input-group-text">¥</span>
+                    <input type="text" class="form-control" id="totalPaid" value="0.00" readonly>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <label class="form-label">找零</label>
+                <div class="input-group">
+                    <span class="input-group-text">¥</span>
+                    <input type="text" class="form-control text-success" id="changeAmount" value="0.00" readonly>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex gap-2 justify-content-end">
+            <button class="btn btn-lg btn-primary" id="checkoutBtn" disabled>
+                <i class="bi bi-check-circle"></i> 确认结账
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="bi bi-check-circle"></i> 结账成功</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="successModalBody">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" id="newOrderBtn">新建订单</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let cart = [];
+let products = [];
+
+function loadProducts() {
+    $.get('/product/api/list', function(data) {
+        products = data;
+        renderProducts(products);
+    });
+}
+
+function renderProducts(productList) {
+    const tbody = $('#productsList');
+    tbody.empty();
+    
+    if (productList.length === 0) {
+        tbody.html(`<tr><td colspan="6" class="text-center text-muted py-5">暂无商品</td></tr>`);
+        return;
+    }
+    
+    productList.forEach(p => {
+        const row = $('<tr>').append(
+            $('<td>').text(p.barcode || '-'),
+            $('<td>').text(p.name),
+            $('<td>').text(p.category_name || '-'),
+            $('<td>').text('¥' + p.selling_price.toFixed(2)),
+            $('<td>').text(p.stock),
+            $('<td>').append(
+                $('<button>').addClass('btn btn-sm btn-outline-primary add-to-cart')
+                    .attr('data-id', p.id)
+                    .html('<i class="bi bi-plus"></i>')
+            )
+        );
+        tbody.append(row);
+    });
+}
+
+function addToCart(productId, quantity = 1) {
+    const product = products.find(p => p.id === productId);
+    if (!product) return;
+    
+    const existing = cart.find(item => item.product_id === productId);
+    if (existing) {
+        if (existing.quantity + quantity > product.stock) {
+            alert('库存不足');
+            return;
+        }
+        existing.quantity += quantity;
+        existing.subtotal = existing.quantity * existing.unit_price;
+    } else {
+        if (quantity > product.stock) {
+            alert('库存不足');
+            return;
+        }
+        cart.push({
+            product_id: product.id,
+            product_name: product.name,
+            barcode: product.barcode,
+            unit: product.unit,
+            quantity: quantity,
+            unit_price: product.selling_price,
+            cost_price: product.purchase_price,
+            subtotal: quantity * product.selling_price
+        });
+    }
+    renderCart();
+}
+
+function removeFromCart(productId) {
+    cart = cart.filter(item => item.product_id !== productId);
+    renderCart();
+}
+
+function updateCartQuantity(productId, quantity) {
+    const product = products.find(p => p.id === productId);
+    const item = cart.find(i => i.product_id === productId);
+    
+    if (!item) return;
+    
+    if (quantity <= 0) {
+        removeFromCart(productId);
+        return;
+    }
+    
+    if (product && quantity > product.stock) {
+        alert('库存不足');
+        return;
+    }
+    
+    item.quantity = quantity;
+    item.subtotal = quantity * item.unit_price;
+    renderCart();
+}
+
+function renderCart() {
+    const container = $('#cartItems');
+    
+    if (cart.length === 0) {
+        container.html(`
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-cart display-4"></i>
+                <p class="mt-2">购物车为空</p>
+            </div>
+        `);
+        updateCartSummary();
+        return;
+    }
+    
+    container.empty();
+    cart.forEach((item, index) => {
+        const div = $('<div>').addClass('cart-item px-3').append(
+            $('<div>').addClass('d-flex justify-content-between align-items-center').append(
+                $('<div>').append(
+                    $('<h6>').addClass('mb-1').text(item.product_name),
+                    $('<small>').addClass('text-muted').text(
+                        '单价: ¥' + item.unit_price.toFixed(2) + 
+                        (item.barcode ? ' | 条码: ' + item.barcode : '')
+                    )
+                ),
+                $('<div>').addClass('d-flex align-items-center gap-2').append(
+                    $('<div>').addClass('input-group input-group-sm').append(
+                        $('<button>').addClass('btn btn-outline-secondary').text('-')
+                            .on('click', () => updateCartQuantity(item.product_id, item.quantity - 1)),
+                        $('<input>').addClass('form-control text-center').val(item.quantity).css('width', '50px')
+                            .on('change', function() {
+                                updateCartQuantity(item.product_id, parseInt($(this).val()) || 0);
+                            }),
+                        $('<button>').addClass('btn btn-outline-secondary').text('+')
+                            .on('click', () => updateCartQuantity(item.product_id, item.quantity + 1))
+                    ),
+                    $('<span>').addClass('fw-bold text-primary').text('¥' + item.subtotal.toFixed(2)),
+                    $('<button>').addClass('btn btn-sm btn-outline-danger')
+                        .html('<i class="bi bi-trash"></i>')
+                        .on('click', () => removeFromCart(item.product_id))
+                )
+            )
+        );
+        container.append(div);
+    });
+    
+    updateCartSummary();
+}
+
+function updateCartSummary() {
+    const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
+    const subtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
+    
+    let discountAmount = 0;
+    const discountId = $('#discountSelect').val();
+    
+    if (discountId && cart.length > 0) {
+        const option = $('#discountSelect option:selected');
+        const type = option.data('type');
+        const value = option.data('value');
+        const minAmount = option.data('min') || 0;
+        
+        if (subtotal >= minAmount) {
+            if (type === 'percentage') {
+                discountAmount = subtotal * value / 100;
+            } else {
+                discountAmount = Math.min(value, subtotal);
+            }
+        }
+    }
+    
+    const total = subtotal - discountAmount;
+    
+    $('#cartQty').text(totalQty);
+    $('#cartSubtotal').text('¥' + subtotal.toFixed(2));
+    $('#cartDiscount').text('-¥' + discountAmount.toFixed(2));
+    $('#cartTotal').text('¥' + total.toFixed(2));
+    
+    $('#checkoutBtn').prop('disabled', cart.length === 0);
+    updatePaymentAmounts();
+}
+
+function updatePaymentAmounts() {
+    const total = getCartTotal();
+    
+    if ($('#payCash').is(':checked') && !$('#cashAmount').val()) {
+        $('#cashAmount').val(total.toFixed(2));
+    }
+    
+    let totalPaid = 0;
+    $('.payment-amount').each(function() {
+        if (!$(this).prop('disabled')) {
+            totalPaid += parseFloat($(this).val()) || 0;
+        }
+    });
+    
+    const change = Math.max(0, totalPaid - total);
+    
+    $('#totalPaid').val(totalPaid.toFixed(2));
+    $('#changeAmount').val(change.toFixed(2));
+}
+
+function getCartTotal() {
+    const subtotal = cart.reduce((sum, item) => sum + item.subtotal, 0);
+    let discountAmount = 0;
+    const discountId = $('#discountSelect').val();
+    
+    if (discountId && cart.length > 0) {
+        const option = $('#discountSelect option:selected');
+        const type = option.data('type');
+        const value = option.data('value');
+        const minAmount = option.data('min') || 0;
+        
+        if (subtotal >= minAmount) {
+            if (type === 'percentage') {
+                discountAmount = subtotal * value / 100;
+            } else {
+                discountAmount = Math.min(value, subtotal);
+            }
+        }
+    }
+    
+    return subtotal - discountAmount;
+}
+
+function performCheckout() {
+    if (cart.length === 0) {
+        alert('购物车为空');
+        return;
+    }
+    
+    const payments = [];
+    const paymentMap = {
+        'payCash': 'cash',
+        'payWechat': 'wechat',
+        'payAlipay': 'alipay',
+        'payCard': 'card',
+        'payCredit': 'credit'
+    };
+    
+    for (const [checkboxId, method] of Object.entries(paymentMap)) {
+        if ($('#' + checkboxId).is(':checked')) {
+            const amount = parseFloat($('#' + method + 'Amount').val()) || 0;
+            if (amount > 0) {
+                payments.push({ payment_method: method, amount: amount });
+            }
+        }
+    }
+    
+    if (payments.length === 0) {
+        alert('请选择支付方式');
+        return;
+    }
+    
+    const total = getCartTotal();
+    const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
+    
+    if (totalPaid < total) {
+        alert('支付金额不足');
+        return;
+    }
+    
+    const data = {
+        items: cart,
+        discount_id: $('#discountSelect').val() || null,
+        customer_name: $('#customerName').val() || null,
+        customer_phone: $('#customerPhone').val() || null,
+        payments: payments
+    };
+    
+    $.ajax({
+        url: '/sale/checkout',
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify(data),
+        success: function(res) {
+            if (res.success) {
+                const order = res.order;
+                $('#successModalBody').html(`
+                    <div class="text-center mb-3">
+                        <h4 class="text-success">订单创建成功</h4>
+                    </div>
+                    <table class="table table-sm">
+                        <tr><td>订单号:</td><td><code>${order.order_no}</code></td></tr>
+                        <tr><td>应收金额:</td><td class="text-primary fw-bold">¥${order.total_amount.toFixed(2)}</td></tr>
+                        <tr><td>实收金额:</td><td>¥${order.paid_amount.toFixed(2)}</td></tr>
+                        <tr><td>找零:</td><td class="text-success fw-bold">¥${order.change_amount.toFixed(2)}</td></tr>
+                    </table>
+                `);
+                $('#successModal').modal('show');
+            } else {
+                alert(res.message);
+            }
+        },
+        error: function() {
+            alert('结账失败，请重试');
+        }
+    });
+}
+
+$(function() {
+    loadProducts();
+    
+    $(document).on('click', '.add-to-cart', function() {
+        const productId = $(this).data('id');
+        addToCart(productId);
+    });
+    
+    $('#productSearch').on('input', function() {
+        const keyword = $(this).val();
+        if (keyword.length === 0) {
+            $('#searchResults').removeClass('show');
+            renderProducts(products);
+            return;
+        }
+        
+        $.get('/product/api/search?keyword=' + encodeURIComponent(keyword), function(data) {
+            if (data.length === 0) {
+                $('#searchResults').removeClass('show');
+            } else {
+                const container = $('#searchResults').empty().addClass('show');
+                data.forEach(p => {
+                    $('<div>').addClass('search-result-item')
+                        .html(`
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <strong>${p.name}</strong>
+                                    <small class="text-muted d-block">${p.barcode || '无条码'}</small>
+                                </div>
+                                <div class="text-end">
+                                    <span class="text-primary fw-bold">¥${p.selling_price.toFixed(2)}</span>
+                                    <small class="text-muted d-block">库存: ${p.stock}</small>
+                                </div>
+                            </div>
+                        `)
+                        .on('click', function() {
+                            addToCart(p.id);
+                            $('#searchResults').removeClass('show');
+                            $('#productSearch').val('');
+                        })
+                        .appendTo(container);
+                });
+            }
+            renderProducts(data);
+        });
+    });
+    
+    $(document).click(function(e) {
+        if (!$(e.target).closest('.search-box').length) {
+            $('#searchResults').removeClass('show');
+        }
+    });
+    
+    $('#productSearch').on('keypress', function(e) {
+        if (e.which === 13) {
+            const keyword = $(this).val();
+            if (keyword.length > 0) {
+                $.get('/product/api/search?keyword=' + encodeURIComponent(keyword), function(data) {
+                    if (data.length === 1) {
+                        addToCart(data[0].id);
+                        $('#productSearch').val('');
+                    }
+                    renderProducts(data);
+                });
+            }
+        }
+    });
+    
+    $('#discountSelect').on('change', function() {
+        updateCartSummary();
+    });
+    
+    $('#clearCartBtn').on('click', function() {
+        if (cart.length > 0 && confirm('确定要清空购物车吗？')) {
+            cart = [];
+            renderCart();
+        }
+    });
+    
+    $('input[type="checkbox"][id^="pay"]').on('change', function() {
+        const method = this.id.replace('pay', '').toLowerCase();
+        const amountInput = $('#' + method + 'Amount');
+        
+        if (this.checked) {
+            amountInput.prop('disabled', false);
+            if (!amountInput.val()) {
+                const total = getCartTotal();
+                amountInput.val(total.toFixed(2));
+            }
+        } else {
+            amountInput.prop('disabled', true);
+            amountInput.val('');
+        }
+        updatePaymentAmounts();
+    });
+    
+    $('.payment-amount').on('input', function() {
+        updatePaymentAmounts();
+    });
+    
+    $('#checkoutBtn').on('click', function() {
+        if (confirm('确定要结账吗？')) {
+            performCheckout();
+        }
+    });
+    
+    $('#newOrderBtn').on('click', function() {
+        $('#successModal').modal('hide');
+        cart = [];
+        renderCart();
+        $('#customerName').val('');
+        $('#customerPhone').val('');
+        $('#discountSelect').val('');
+        
+        $('input[type="checkbox"][id^="pay"]').prop('checked', false);
+        $('.payment-amount').prop('disabled', true).val('');
+        $('#payCash').prop('checked', true);
+        $('#cashAmount').prop('disabled', false);
+        
+        loadProducts();
+    });
+});
+</script>
+{% endblock %}
