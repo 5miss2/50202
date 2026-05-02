@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}扎账记录 - 商铺收银记账系统{% endblock %}
+{% block page_title %}扎账记录{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form id="searchForm" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">开始日期</label>
+                <input type="date" class="form-control" id="startDate">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">结束日期</label>
+                <input type="date" class="form-control" id="endDate">
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">查询</button>
+                <button type="button" class="btn btn-secondary" id="resetBtn">重置</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>日期</th>
+                    <th>订单数</th>
+                    <th>销售额</th>
+                    <th>优惠额</th>
+                    <th>利润</th>
+                    <th>现金</th>
+                    <th>微信</th>
+                    <th>支付宝</th>
+                    <th>状态</th>
+                    <th style="width: 100px;">操作</th>
+                </tr>
+            </thead>
+            <tbody id="recordsList">
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function loadRecords() {
+    const startDate = $('#startDate').val();
+    const endDate = $('#endDate').val();
+    
+    let url = '/settlement/api/records?';
+    if (startDate) url += 'start_date=' + startDate + '&';
+    if (endDate) url += 'end_date=' + endDate;
+    
+    $.get(url, function(data) {
+        renderRecords(data);
+    });
+}
+
+function renderRecords(records) {
+    const tbody = $('#recordsList');
+    tbody.empty();
+    
+    if (records.length === 0) {
+        tbody.html(`<tr><td colspan="10" class="text-center text-muted py-5">暂无扎账记录</td></tr>`);
+        return;
+    }
+    
+    records.forEach(s => {
+        const row = $('<tr>').append(
+            $('<td>').text(s.settlement_date),
+            $('<td>').text(s.total_orders),
+            $('<td>').text('¥' + s.total_sales.toFixed(2)),
+            $('<td>').text('-¥' + s.total_discount.toFixed(2)).addClass('text-danger'),
+            $('<td>').text('¥' + s.total_profit.toFixed(2)).addClass('text-success'),
+            $('<td>').text('¥' + s.cash_amount.toFixed(2)),
+            $('<td>').text('¥' + s.wechat_amount.toFixed(2)),
+            $('<td>').text('¥' + s.alipay_amount.toFixed(2)),
+            $('<td>').append(
+                $('<span>').addClass('badge ' + (s.is_locked ? 'bg-success' : 'bg-warning')).text(s.status)
+            ),
+            $('<td>').append(
+                $('<button>').addClass('btn btn-sm btn-outline-primary view-detail')
+                    .attr('data-id', s.id)
+                    .text('详情')
+            )
+        );
+        tbody.append(row);
+    });
+}
+
+$(function() {
+    const today = new Date().toISOString().split('T')[0];
+    const lastMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    $('#endDate').val(today);
+    $('#startDate').val(lastMonth);
+    
+    loadRecords();
+    
+    $('#searchForm').on('submit', function(e) {
+        e.preventDefault();
+        loadRecords();
+    });
+    
+    $('#resetBtn').on('click', function() {
+        $('#startDate').val(lastMonth);
+        $('#endDate').val(today);
+        loadRecords();
+    });
+});
+</script>
+{% endblock %}

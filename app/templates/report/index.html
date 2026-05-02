@@ -1,0 +1,548 @@
+{% extends "base.html" %}
+
+{% block title %}经营报表 - 商铺收银记账系统{% endblock %}
+{% block page_title %}经营报表{% endblock %}
+
+{% block content %}
+<div class="card mb-4">
+    <div class="card-body">
+        <form id="filterForm" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">开始日期</label>
+                <input type="date" class="form-control" id="startDate">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">结束日期</label>
+                <input type="date" class="form-control" id="endDate">
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-search"></i> 查询
+                </button>
+                <button type="button" class="btn btn-outline-primary me-2" id="exportBtn">
+                    <i class="bi bi-download"></i> 导出
+                </button>
+                <button type="button" class="btn btn-secondary" id="resetBtn">
+                    <i class="bi bi-arrow-clockwise"></i> 重置
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4" id="reportTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="sales-tab" data-bs-toggle="tab" data-bs-target="#sales" type="button">
+            <i class="bi bi-graph-up"></i> 销售报表
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="product-tab" data-bs-toggle="tab" data-bs-target="#product" type="button">
+            <i class="bi bi-box-seam"></i> 商品销售排行
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="profit-tab" data-bs-toggle="tab" data-bs-target="#profit" type="button">
+            <i class="bi bi-cash-stack"></i> 利润分析
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="inventory-tab" data-bs-toggle="tab" data-bs-target="#inventory" type="button">
+            <i class="bi bi-archive"></i> 库存报表
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="reportTabsContent">
+    <div class="tab-pane fade show active" id="sales" role="tabpanel">
+        <div class="row">
+            <div class="col-md-12 mb-4">
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">销售汇总</h5>
+                    </div>
+                    <div class="card-body" id="salesSummary">
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">销售趋势图</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="salesChart" height="300"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="tab-pane fade" id="product" role="tabpanel">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">商品销售排行</h5>
+                <div>
+                    <select class="form-select form-select-sm d-inline-block" style="width: auto;" id="topN">
+                        <option value="10">TOP 10</option>
+                        <option value="20">TOP 20</option>
+                        <option value="50">TOP 50</option>
+                        <option value="100">TOP 100</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>排名</th>
+                            <th>商品名称</th>
+                            <th>条码</th>
+                            <th>销量</th>
+                            <th>销售额</th>
+                            <th>利润</th>
+                            <th>毛利率</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productSalesList">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="tab-pane fade" id="profit" role="tabpanel">
+        <div class="row">
+            <div class="col-md-12 mb-4">
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">利润分析汇总</h5>
+                    </div>
+                    <div class="card-body" id="profitSummary">
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">利润趋势图</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="profitChart" height="300"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="tab-pane fade" id="inventory" role="tabpanel">
+        <div class="row">
+            <div class="col-md-12 mb-4">
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">库存汇总</h5>
+                    </div>
+                    <div class="card-body" id="inventorySummary">
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h5 class="mb-0">按分类库存统计</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>分类</th>
+                                    <th>商品数</th>
+                                    <th>总库存</th>
+                                    <th>库存金额</th>
+                                    <th>销售金额</th>
+                                    <th>潜在利润</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventoryCategoryList">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let salesChart = null;
+let profitChart = null;
+
+function loadSalesReport() {
+    const startDate = $('#startDate').val();
+    const endDate = $('#endDate').val();
+    
+    let url = '/report/api/sales_report?';
+    if (startDate) url += 'start_date=' + startDate + '&';
+    if (endDate) url += 'end_date=' + endDate;
+    
+    $.get(url, function(data) {
+        renderSalesReport(data);
+    });
+}
+
+function renderSalesReport(data) {
+    const summary = data.summary;
+    const dailyData = data.daily_data;
+    
+    const html = `
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">订单总数</h6>
+                        <h3 class="mb-0">${summary.total_orders}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">销售总额</h6>
+                        <h3 class="mb-0 text-primary">¥${summary.total_sales.toFixed(2)}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">优惠总额</h6>
+                        <h3 class="mb-0 text-danger">-¥${summary.total_discount.toFixed(2)}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">客单价</h6>
+                        <h3 class="mb-0 text-success">¥${summary.avg_order_value.toFixed(2)}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    $('#salesSummary').html(html);
+    
+    if (salesChart) {
+        salesChart.destroy();
+    }
+    
+    const ctx = document.getElementById('salesChart').getContext('2d');
+    salesChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: dailyData.map(d => d.date),
+            datasets: [{
+                label: '销售额',
+                data: dailyData.map(d => d.sales),
+                backgroundColor: 'rgba(102, 126, 234, 0.7)',
+                borderColor: '#667eea',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return '销售额: ¥' + context.parsed.y.toFixed(2);
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        callback: function(value) {
+                            return '¥' + value;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function loadProductSales() {
+    const startDate = $('#startDate').val();
+    const endDate = $('#endDate').val();
+    const topN = $('#topN').val();
+    
+    let url = '/report/api/product_sales?top_n=' + topN + '&';
+    if (startDate) url += 'start_date=' + startDate + '&';
+    if (endDate) url += 'end_date=' + endDate;
+    
+    $.get(url, function(data) {
+        renderProductSales(data);
+    });
+}
+
+function renderProductSales(data) {
+    const tbody = $('#productSalesList');
+    tbody.empty();
+    
+    if (!data.products || data.products.length === 0) {
+        tbody.html(`<tr><td colspan="7" class="text-center text-muted py-5">暂无数据</td></tr>`);
+        return;
+    }
+    
+    data.products.forEach((p, index) => {
+        const row = $('<tr>').append(
+            $('<td>').text(index + 1),
+            $('<td>').text(p.product_name),
+            $('<td>').text(p.barcode || '-'),
+            $('<td>').text(p.total_quantity),
+            $('<td>').text('¥' + p.total_sales.toFixed(2)),
+            $('<td>').text('¥' + p.profit.toFixed(2)),
+            $('<td>').text(p.margin.toFixed(2) + '%')
+        );
+        tbody.append(row);
+    });
+}
+
+function loadProfitReport() {
+    const startDate = $('#startDate').val();
+    const endDate = $('#endDate').val();
+    
+    let url = '/report/api/profit_analysis?';
+    if (startDate) url += 'start_date=' + startDate + '&';
+    if (endDate) url += 'end_date=' + endDate;
+    
+    $.get(url, function(data) {
+        renderProfitReport(data);
+    });
+}
+
+function renderProfitReport(data) {
+    const summary = data.summary;
+    const monthlyData = data.monthly_data || [];
+    
+    const html = `
+        <div class="row">
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">销售总额</h6>
+                        <h3 class="mb-0 text-primary">¥${summary.total_sales.toFixed(2)}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">利润总额</h6>
+                        <h3 class="mb-0 text-success">¥${summary.total_profit.toFixed(2)}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">毛利率</h6>
+                        <h3 class="mb-0 text-info">${summary.gross_margin.toFixed(2)}%</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    $('#profitSummary').html(html);
+    
+    if (profitChart) {
+        profitChart.destroy();
+    }
+    
+    if (monthlyData.length > 0) {
+        const ctx = document.getElementById('profitChart').getContext('2d');
+        profitChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: monthlyData.map(d => d.year + '-' + (d.month < 10 ? '0' : '') + d.month),
+                datasets: [{
+                    label: '利润',
+                    data: monthlyData.map(d => d.profit),
+                    borderColor: '#28a745',
+                    backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return '利润: ¥' + context.parsed.y.toFixed(2);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '¥' + value;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+}
+
+function loadInventoryReport() {
+    $.get('/report/api/inventory_report', function(data) {
+        renderInventoryReport(data);
+    });
+}
+
+function renderInventoryReport(data) {
+    const summary = data.summary;
+    const categories = data.category_summary;
+    
+    const html = `
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">商品总数</h6>
+                        <h3 class="mb-0">${summary.total_products}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">库存金额</h6>
+                        <h3 class="mb-0 text-primary">¥${summary.total_inventory_value.toFixed(2)}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">潜在利润</h6>
+                        <h3 class="mb-0 text-success">¥${summary.potential_profit.toFixed(2)}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="text-muted mb-1">预警商品</h6>
+                        <h3 class="mb-0 text-danger">${summary.low_stock_count + summary.out_of_stock_count}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    $('#inventorySummary').html(html);
+    
+    const tbody = $('#inventoryCategoryList');
+    tbody.empty();
+    
+    if (!categories || categories.length === 0) {
+        tbody.html(`<tr><td colspan="6" class="text-center text-muted py-5">暂无数据</td></tr>`);
+        return;
+    }
+    
+    categories.forEach(c => {
+        const row = $('<tr>').append(
+            $('<td>').text(c.category),
+            $('<td>').text(c.product_count),
+            $('<td>').text(c.total_stock),
+            $('<td>').text('¥' + c.inventory_value.toFixed(2)),
+            $('<td>').text('¥' + c.selling_value.toFixed(2)),
+            $('<td>').text('¥' + c.potential_profit.toFixed(2))
+        );
+        tbody.append(row);
+    });
+}
+
+$(function() {
+    const today = new Date().toISOString().split('T')[0];
+    const lastMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    $('#endDate').val(today);
+    $('#startDate').val(lastMonth);
+    
+    loadSalesReport();
+    
+    $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+        const target = e.target.getAttribute('data-bs-target');
+        if (target === '#product') {
+            loadProductSales();
+        } else if (target === '#profit') {
+            loadProfitReport();
+        } else if (target === '#inventory') {
+            loadInventoryReport();
+        }
+    });
+    
+    $('#filterForm').on('submit', function(e) {
+        e.preventDefault();
+        const activeTab = $('.nav-link.active').attr('data-bs-target');
+        if (activeTab === '#sales') {
+            loadSalesReport();
+        } else if (activeTab === '#product') {
+            loadProductSales();
+        } else if (activeTab === '#profit') {
+            loadProfitReport();
+        }
+    });
+    
+    $('#resetBtn').on('click', function() {
+        $('#startDate').val(lastMonth);
+        $('#endDate').val(today);
+        $('#filterForm').submit();
+    });
+    
+    $('#topN').on('change', function() {
+        loadProductSales();
+    });
+    
+    $('#exportBtn').on('click', function() {
+        const activeTab = $('.nav-link.active').attr('data-bs-target');
+        const startDate = $('#startDate').val();
+        const endDate = $('#endDate').val();
+        
+        let reportType = 'sales';
+        if (activeTab === '#product') reportType = 'product';
+        
+        let url = '/report/export/' + reportType + '?';
+        if (startDate) url += 'start_date=' + startDate + '&';
+        if (endDate) url += 'end_date=' + endDate;
+        
+        window.location.href = url;
+    });
+});
+</script>
+{% endblock %}
